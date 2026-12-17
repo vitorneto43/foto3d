@@ -318,20 +318,27 @@ $("gen").onclick = async () => {
   try {
     step("Preparando a foto…");
     const image = await shrink(photoBlob);
-    const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image, space, token, quality: $("quality").value, rembg: $("rembg").checked, color: $("color").checked }) });
-    if (!res.ok || !res.body) throw new Error("O servidor do app não respondeu (" + res.status + ").");
-    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", done = null;
-    while (!done) {
-      const r = await reader.read(); if (r.done) break;
-      buf += dec.decode(r.value, { stream: true }); let i;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
-        const msg = JSON.parse(line);
-        if (msg.type === "status") step(msg.text);
-        else if (msg.type === "error") throw new Error(msg.text);
-        else if (msg.type === "done") done = msg;
+    // Chama o servidor; se a geração for longa, ele pede para continuar e chamamos de novo.
+    let payload = { image, space, token, quality: $("quality").value, rembg: $("rembg").checked, color: $("color").checked };
+    let done = null;
+    for (let round = 0; round < 6 && !done; round++) {
+      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      if (!res.ok || !res.body) throw new Error("O servidor do app não respondeu (" + res.status + ").");
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", next = null;
+      while (!done && !next) {
+        const r = await reader.read(); if (r.done) break;
+        buf += dec.decode(r.value, { stream: true }); let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+          const msg = JSON.parse(line);
+          if (msg.type === "status") step(msg.text);
+          else if (msg.type === "error") throw new Error(msg.text);
+          else if (msg.type === "done") done = msg;
+          else if (msg.type === "continue") next = msg.resume;
+        }
       }
+      if (!done && !next) break;
+      if (next) { payload = { token, resume: next }; step("Ainda trabalhando, continuando…"); }
     }
     if (!done) throw new Error("A geração parou no meio. Tente de novo.");
     step("Baixando o modelo…");
