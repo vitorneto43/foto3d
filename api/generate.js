@@ -78,10 +78,12 @@ export default async function handler(req, res) {
             const t = String(msg.output?.error || "erro desconhecido");
             return fail(/quota|ZeroGPU|exceeded/i.test(t) ? "A cota grátis de GPU acabou por hoje para este token. Tente amanhã ou use outro token." : "A IA deu erro: " + t);
           }
-          const f = msg.output?.data?.[0];
-          const url = f?.url || (f?.path ? host + prefix + "/file=" + f.path : null);
-          if (!url) return fail("A IA não devolveu o arquivo 3D.");
-          send({ type: "done", url, name: f.orig_name || "modelo.glb" });
+          // A saída pode vir direta, dentro de gr.update ({__type__:"update", value:...}) ou como texto.
+          const outs = msg.output?.data || [];
+          const f = findFile(outs);
+          const url = f && (f.url || (f.path ? host + prefix + "/file=" + f.path : null));
+          if (!url) return fail("A IA não devolveu o arquivo 3D. Resposta: " + JSON.stringify(outs).slice(0, 300));
+          send({ type: "done", url, name: f.orig_name || (String(f.path || url).split("/").pop().split("?")[0]) || "modelo.glb" });
           reader.cancel().catch(() => {}); res.end(); return;
         } else if (msg.msg === "unexpected_error") return fail("Erro inesperado na IA: " + (msg.message || ""));
       }
@@ -90,4 +92,17 @@ export default async function handler(req, res) {
   } catch (e) {
     fail("Erro no servidor: " + (e?.message || e));
   }
+}
+
+// Procura, em qualquer nível da resposta, o primeiro arquivo 3D (glb/obj/ply/stl).
+function findFile(x, depth = 0) {
+  if (!x || depth > 5) return null;
+  const is3d = v => typeof v === "string" && /\.(glb|gltf|obj|ply|stl)(\?|$)/i.test(v);
+  if (typeof x === "string") return is3d(x) ? { path: x } : null;
+  if (Array.isArray(x)) { for (const v of x) { const r = findFile(v, depth + 1); if (r) return r; } return null; }
+  if (typeof x === "object") {
+    if (is3d(x.url) || is3d(x.path) || is3d(x.orig_name)) return x;
+    for (const k of ["value", "data", "file"]) { const r = findFile(x[k], depth + 1); if (r) return r; }
+  }
+  return null;
 }
