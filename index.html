@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foto em 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f1,#141210);--card:light-dark(#fff,#1e1b18);--ink:light-dark(#1b1816,#f1ece6);--muted:light-dark(#6b625a,#a99f95);--line:light-dark(#e6e0d9,#34302b);--acc:#f26b1d;--acc2:light-dark(#fff1e8,#3a2414);--ok:#15803d;--bad:#b91c1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;font-weight:700}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=password],input[type=number],select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px;width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#fff;padding:22px 16px}
+header div{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+header p{margin:0;max-width:560px;font-size:17px}
+nav{max-width:1240px;margin:0 auto;padding:12px 16px 0;display:flex;gap:8px;flex-wrap:wrap}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header><div><h1>Foto em 3D</h1><p>Mande a foto de uma pessoa de corpo inteiro, gere o boneco 3D e baixe o arquivo pronto para a HALOT R6 ou para animar.</p></div></header>
+<nav role="tablist">
+  <button role="tab" aria-selected="true" data-tab="criar">Criar o 3D</button>
+  <button role="tab" aria-selected="false" data-tab="imprimir">Guia de impressão</button>
+  <button role="tab" aria-selected="false" data-tab="animar">Animar</button>
+</nav>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;align-content:start}
+.card h2{font-size:20px}
+.step{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:99px;background:var(--acc);color:#fff;font-size:14px;margin-right:8px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;cursor:pointer;display:grid;gap:8px;place-items:center;min-height:150px}
+.drop.over{border-color:var(--acc);background:var(--acc2)}
+.drop img{max-height:220px;max-width:100%;border-radius:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 120px}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}
+.check input{width:20px;height:20px}
+.status{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--acc2);display:none}
+.status.show{display:block}.status.bad{background:light-dark(#fee2e2,#3b1515);color:light-dark(#991b1b,#fca5a5)}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;display:none}.bar.show{display:block}
+.bar i{display:block;height:100%;width:30%;background:var(--acc);animation:slide 1.2s infinite ease-in-out}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+details{font-size:14px}details summary{cursor:pointer;color:var(--muted);min-height:32px}
+.or{text-align:center;color:var(--muted);font-size:14px}
+#view{position:relative;min-height:420px;border-radius:14px;overflow:hidden;background:light-dark(#efe9e2,#0e0c0b)}
+#view canvas{display:block;width:100%;height:100%}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dims div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.dims span{display:block;font-size:13px;color:var(--muted)}.dims strong{font-size:20px}
+.fit{font-weight:700;font-size:15px}.fit.ok{color:var(--ok)}.fit.no{color:var(--bad)}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+small.note{color:var(--muted);font-size:13px}
+</style>
+<main>
+<section id="tab-criar" class="grid">
+  <div style="display:grid;gap:16px;align-content:start">
+    <div class="card">
+      <h2><span class="step">1</span>Escolha a foto</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Escolher foto">
+        <img id="photo" alt="" hidden>
+        <span id="dropText">Toque para escolher ou arraste a foto aqui.<br><small class="note">Uma pessoa só, corpo inteiro com os pés aparecendo, de frente e bem iluminada.</small></span>
+      </div>
+      <input type="file" id="imgFile" accept="image/*" hidden>
+      <div class="row">
+        <label>Qualidade<select id="quality"><option value="fast">Rápida (1–2 min)</option><option value="best" selected>Caprichada (2–4 min)</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="rembg" checked> Remover o fundo da foto</label>
+      <button class="pri" id="gen" disabled>Gerar o 3D</button>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="status" id="status" role="status"></div>
+      <details>
+        <summary>Configurações avançadas</summary>
+        <div style="display:grid;gap:10px;margin-top:8px">
+          <label>Espaço do Hugging Face usado<input type="text" id="space" value="tencent/Hunyuan3D-2"></label>
+          <label>Token do Hugging Face (opcional, aumenta a cota grátis)<input type="password" id="token" autocomplete="off" placeholder="hf_..."></label>
+          <small class="note">O token fica só nesta tela e não é salvo. Crie um grátis em huggingface.co, em Settings → Access Tokens, com permissão de leitura.</small>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Já tem o modelo 3D?</h2>
+      <p class="or" style="margin:0;text-align:left">Se a geração automática estiver com fila, gere direto no <a href="https://huggingface.co/spaces/tencent/Hunyuan3D-2" target="_blank" rel="noreferrer">Hunyuan3D</a> ou no <a href="https://huggingface.co/spaces/trellis-community/TRELLIS" target="_blank" rel="noreferrer">TRELLIS</a>, baixe o arquivo e abra aqui.</p>
+      <button id="openModel">Abrir arquivo GLB, OBJ ou STL</button>
+      <input type="file" id="modelFile" accept=".glb,.gltf,.obj,.stl" hidden>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span>Ajuste para imprimir</h2>
+    <div id="view"><div id="empty">O boneco 3D aparece aqui.<br>Arraste para girar, use dois dedos ou a roda do mouse para aproximar.</div></div>
+    <div class="dims"><div><span>Largura</span><strong id="dW">—</strong></div><div><span>Profundidade</span><strong id="dD">—</strong></div><div><span>Altura</span><strong id="dH">—</strong></div></div>
+    <div class="fit" id="fit"></div>
+    <div class="tools">
+      <label>Altura da estatueta: <b id="hLabel">100 mm</b><input type="range" id="height" min="20" max="160" step="1" value="100"></label>
+      <label>Base redonda: <b id="bLabel">3 mm</b><input type="range" id="base" min="0" max="8" step="0.5" value="3"></label>
+      <div style="display:grid;gap:4px"><span style="font-size:14px;color:var(--muted)">Girar o modelo</span>
+        <div class="row" style="gap:6px"><button data-rot="x">Frente ↻</button><button data-rot="y">Lado ↻</button><button data-rot="z">Deitar ↻</button></div>
+      </div>
+    </div>
+    <h2 style="margin-top:6px"><span class="step">3</span>Baixar</h2>
+    <div class="dl">
+      <button class="pri" id="dlStl" disabled>STL para imprimir</button>
+      <button id="dlObj" disabled>OBJ para animar (Mixamo)</button>
+      <button id="dlGlb" disabled>GLB com cores</button>
+    </div>
+    <small class="note">O STL sai em milímetros, já em pé e com a base, pronto para abrir no HALOT BOX ou no Chitubox.</small>
+  </div>
+</section>
+
+<style>
+.guide{display:grid;gap:16px;max-width:860px}
+.guide ol{margin:0;padding-left:22px;display:grid;gap:12px}
+.guide li b{display:block}
+.warn{border-left:6px solid var(--acc);background:var(--acc2);padding:12px 14px;border-radius:10px}
+</style>
+<section id="tab-imprimir" class="guide" hidden>
+  <div class="card">
+    <h2>Como imprimir na HALOT R6</h2>
+    <p style="margin:0;color:var(--muted)">Área máxima da máquina: 130 × 82 mm de base e 160 mm de altura.</p>
+    <ol>
+      <li><b>Baixe o “STL para imprimir”</b>Ele já vem em milímetros, em pé e com base.</li>
+      <li><b>Abra no HALOT BOX (ou Chitubox)</b>Escolha a impressora HALOT R6 e a resina que está usando.</li>
+      <li><b>Deixe oco se for maior que uns 5 cm</b>Use a função “Oco” (Hollow) com parede de 2 mm e faça 2 furos de drenagem perto da base. Isso economiza resina e evita rachaduras.</li>
+      <li><b>Base direto na plataforma</b>Com a base redonda, a peça fica em pé direto na plataforma. Gere suportes automáticos só para partes no ar, como braços abertos e queixo.</li>
+      <li><b>Camada de 0,05 mm</b>Use os tempos de exposição indicados pelo fabricante da resina, no rótulo ou no site dele. Eles mudam de uma resina para outra.</li>
+      <li><b>Fatie e envie</b>Salve no pen drive ou mande pelo Creality Cloud, se a máquina estiver no Wi-Fi.</li>
+      <li><b>Depois de imprimir</b>Lave a peça em álcool isopropílico (dois banhos), deixe secar, tire os suportes e cure na luz UV por alguns minutos.</li>
+    </ol>
+  </div>
+  <div class="warn"><b>Segurança:</b> use sempre luvas nitrílicas e óculos e trabalhe em local ventilado. Resina líquida irrita a pele. Nunca jogue resina nem o álcool sujo na pia: deixe no sol até endurecer e descarte como lixo comum.</div>
+</section>
+
+<section id="tab-animar" class="guide" hidden>
+  <div class="card">
+    <h2>Fazer o boneco ganhar vida</h2>
+    <ol>
+      <li><b>Baixe o “OBJ para animar”</b>Gere o 3D com a pessoa de braços um pouco abertos e afastados do corpo. Isso ajuda muito.</li>
+      <li><b>Entre no <a href="https://www.mixamo.com" target="_blank" rel="noreferrer">Mixamo</a></b>É grátis com uma conta da Adobe. Clique em “Upload Character” e envie o OBJ.</li>
+      <li><b>Marque os pontos do corpo</b>O Mixamo pede para posicionar queixo, pulsos, cotovelos, joelhos e virilha. Depois ele monta o esqueleto sozinho.</li>
+      <li><b>Escolha a animação</b>Andar, dançar, acenar, lutar… São centenas de opções. Baixe em FBX para usar em vídeo, jogo ou no Blender.</li>
+    </ol>
+    <small class="note">O OBJ sai sem cores. Para manter as cores, use o GLB no Blender.</small>
+  </div>
+</section>
+<p style="max-width:860px;color:var(--muted);font-size:13px;margin-top:24px">A geração usa modelos abertos no Hugging Face com cota gratuita diária, então pode haver fila. A licença do Hunyuan3D é para uso não comercial. Para vender as estatuetas, use um modelo com licença comercial, como o TRELLIS (MIT), ou uma API paga. Use fotos só de pessoas que concordaram.</p>
+</main>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { STLExporter } from "three/addons/exporters/STLExporter.js";
+import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+
+const $ = id => document.getElementById(id);
+const R6 = { w: 130.5, d: 82.6, h: 160 };
+
+/* ---------- abas ---------- */
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  ["criar", "imprimir", "animar"].forEach(t => $("tab-" + t).hidden = t !== b.dataset.tab);
+});
+
+/* ---------- visualizador ---------- */
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+camera.position.set(180, 140, 260);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0, 50, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(120, 260, 180); scene.add(sun);
+// placa da impressora (área real da R6)
+const plate = new THREE.Mesh(new THREE.BoxGeometry(R6.w, 1, R6.d), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: .6, roughness: .5, transparent: true, opacity: .55 }));
+plate.position.y = -.5; scene.add(plate);
+const volume = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(R6.w, R6.h, R6.d)), new THREE.LineBasicMaterial({ color: 0xf26b1d, transparent: true, opacity: .45 }));
+volume.position.y = R6.h / 2; scene.add(volume);
+
+const holder = new THREE.Group(); scene.add(holder);   // recebe escala/posição
+const pivot = new THREE.Group(); holder.add(pivot);    // recebe giros do usuário
+let model = null, baseMesh = null;
+const resinMat = new THREE.MeshStandardMaterial({ color: 0xd9cbbd, roughness: .55 });
+
+function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+/* ---------- colocar o modelo em escala ---------- */
+function layout() {
+  if (!model) return;
+  const targetH = +$("height").value, baseT = +$("base").value;
+  $("hLabel").textContent = targetH + " mm"; $("bLabel").textContent = baseT ? baseT + " mm" : "sem base";
+  holder.scale.setScalar(1); holder.position.set(0, 0, 0); holder.updateMatrixWorld(true);
+  let box = new THREE.Box3().setFromObject(pivot);
+  const s = targetH / Math.max(box.max.y - box.min.y, 1e-6);
+  holder.scale.setScalar(s); holder.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(pivot);
+  const c = box.getCenter(new THREE.Vector3());
+  holder.position.set(-c.x, baseT - box.min.y - (baseT ? .4 : 0), -c.z); // afunda 0,4 mm na base para colar
+  holder.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(pivot);
+  const size = box.getSize(new THREE.Vector3());
+  if (baseMesh) { scene.remove(baseMesh); baseMesh.geometry.dispose(); baseMesh = null; }
+  if (baseT) {
+    const r = Math.min(Math.max(size.x, size.z) * .6, R6.d / 2 - 1);
+    baseMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.04, baseT, 64), resinMat);
+    baseMesh.position.y = baseT / 2; scene.add(baseMesh);
+  }
+  const all = new THREE.Box3().setFromObject(pivot); if (baseMesh) all.expandByObject(baseMesh);
+  const W = all.max.x - all.min.x, D = all.max.z - all.min.z, H = all.max.y;
+  $("dW").textContent = W.toFixed(0) + " mm"; $("dD").textContent = D.toFixed(0) + " mm"; $("dH").textContent = H.toFixed(0) + " mm";
+  const fits = H <= R6.h && ((W <= R6.w && D <= R6.d) || (W <= R6.d && D <= R6.w));
+  $("fit").className = "fit " + (fits ? "ok" : "no");
+  $("fit").textContent = fits ? "✓ Cabe na HALOT R6" : "✗ Não cabe na HALOT R6: diminua a altura ou gire o modelo";
+  controls.target.set(0, H / 2, 0);
+}
+$("height").oninput = layout; $("base").oninput = layout;
+document.querySelectorAll("[data-rot]").forEach(b => b.onclick = () => {
+  if (!model) return;
+  const q = new THREE.Quaternion().setFromAxisAngle({ x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }[b.dataset.rot], Math.PI / 2);
+  pivot.quaternion.premultiply(q); layout();
+});
+
+function setModel(obj) {
+  if (model) { pivot.remove(model); }
+  model = obj; pivot.quaternion.identity();
+  model.traverse(o => { if (o.isMesh) { o.geometry.computeVertexNormals?.(); if (!o.material || !o.material.map) o.material = resinMat; } });
+  pivot.add(model);
+  $("empty").hidden = true;
+  ["dlStl", "dlObj", "dlGlb"].forEach(id => $(id).disabled = false);
+  layout();
+  camera.position.set(150, 130, 230);
+}
+
+/* ---------- carregar arquivos ---------- */
+async function loadBuffer(buf, name) {
+  const ext = name.split(".").pop().toLowerCase();
+  if (ext === "glb" || ext === "gltf") return new Promise((ok, no) => new GLTFLoader().parse(buf, "", g => ok(g.scene), no));
+  if (ext === "obj") return new OBJLoader().parse(new TextDecoder().decode(buf));
+  if (ext === "stl") { const g = new STLLoader().parse(buf); g.rotateX(-Math.PI / 2); return new THREE.Mesh(g, resinMat); }
+  throw new Error("Formato não suportado: " + ext);
+}
+$("openModel").onclick = () => $("modelFile").click();
+$("modelFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { setModel(await loadBuffer(await f.arrayBuffer(), f.name)); say("Modelo aberto. Ajuste a altura e baixe o STL."); }
+  catch (err) { say("Não consegui abrir esse arquivo: " + err.message, true); }
+};
+
+/* ---------- foto ---------- */
+let photoBlob = null;
+function takePhoto(f) {
+  if (!f || !f.type.startsWith("image/")) return;
+  photoBlob = f; $("photo").src = URL.createObjectURL(f); $("photo").hidden = false;
+  $("dropText").innerHTML = '<small class="note">Toque para trocar a foto</small>'; $("gen").disabled = false;
+}
+const drop = $("drop");
+drop.onclick = () => $("imgFile").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("imgFile").click(); } };
+$("imgFile").onchange = e => takePhoto(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); takePhoto(e.dataTransfer.files[0]); };
+
+try { const s = localStorage.getItem("foto3d_space"); if (s) $("space").value = s; } catch {}
+
+function say(msg, bad = false) { const s = $("status"); s.textContent = msg; s.className = "status show" + (bad ? " bad" : ""); }
+
+/* ---------- gerar 3D pelo Hugging Face ---------- */
+$("gen").onclick = async () => {
+  if (!photoBlob) return;
+  const space = $("space").value.trim() || "tencent/Hunyuan3D-2";
+  try { localStorage.setItem("foto3d_space", space); } catch {}
+  const best = $("quality").value === "best";
+  $("gen").disabled = true; $("bar").classList.add("show");
+  const t0 = Date.now(); const tick = setInterval(() => { const s = $("status"); if (s.dataset.base) s.textContent = s.dataset.base + " (" + Math.round((Date.now() - t0) / 1000) + " s)"; }, 1000);
+  const step = m => { $("status").dataset.base = m; say(m); };
+  try {
+    step("Conectando à IA gratuita…");
+    const { Client, handle_file } = await import("https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/+esm");
+    const token = $("token").value.trim();
+    const client = await Client.connect(space, token ? { hf_token: token } : {});
+    step("Enviando a foto…");
+    const job = client.submit("/shape_generation", {
+      caption: "", image: handle_file(photoBlob),
+      mv_image_front: null, mv_image_back: null, mv_image_left: null, mv_image_right: null,
+      steps: best ? 50 : 30, guidance_scale: 5, seed: 1234, octree_resolution: best ? 380 : 256,
+      check_box_rembg: $("rembg").checked, num_chunks: 8000, randomize_seed: true
+    });
+    let result = null;
+    for await (const msg of job) {
+      if (msg.type === "status") {
+        if (msg.stage === "error") throw new Error(msg.message || "A IA devolveu um erro.");
+        if (msg.queue && msg.position != null) step("Na fila: posição " + (msg.position + 1));
+        else if (msg.stage === "pending" || msg.stage === "generating") step("Criando o modelo 3D…");
+      }
+      if (msg.type === "data") { result = msg; break; }
+    }
+    const file = result?.data?.[0];
+    const url = file?.url || file?.value?.url;
+    if (!url) throw new Error("A IA não devolveu o arquivo 3D.");
+    step("Baixando o modelo…");
+    const res = await fetch(url, token ? { headers: { Authorization: "Bearer " + token } } : {});
+    if (!res.ok) throw new Error("Falha ao baixar o modelo (" + res.status + ").");
+    setModel(await loadBuffer(await res.arrayBuffer(), file.orig_name || "modelo.glb"));
+    $("status").dataset.base = ""; say("Pronto! Ajuste a altura e baixe o STL.");
+  } catch (err) {
+    $("status").dataset.base = "";
+    const m = String(err?.message || err);
+    say((/quota|GPU|exceeded/i.test(m) ? "A cota grátis de hoje acabou ou a fila está cheia. Tente mais tarde, coloque um token do Hugging Face nas configurações avançadas ou gere direto no site e abra o arquivo aqui. " : "Não deu certo: ") + m, true);
+  } finally { clearInterval(tick); $("gen").disabled = false; $("bar").classList.remove("show"); }
+};
+
+/* ---------- exportar ---------- */
+function save(data, name, type) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// cópia com tudo aplicado, para exportar
+function bakedGroup(withBase) {
+  const g = new THREE.Group();
+  pivot.updateMatrixWorld(true);
+  pivot.traverse(o => { if (o.isMesh) { const m = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material); g.add(m); } });
+  if (withBase && baseMesh) { baseMesh.updateMatrixWorld(true); g.add(new THREE.Mesh(baseMesh.geometry.clone().applyMatrix4(baseMesh.matrixWorld), resinMat)); }
+  return g;
+}
+const stamp = () => new Date().toLocaleDateString("pt-BR").replace(/\//g, "-");
+$("dlStl").onclick = () => {
+  const g = bakedGroup(true); g.rotation.x = Math.PI / 2; g.updateMatrixWorld(true); // Y para cima → Z para cima (padrão dos fatiadores)
+  save(new STLExporter().parse(g, { binary: true }), "estatueta-" + stamp() + ".stl", "model/stl");
+};
+$("dlObj").onclick = () => save(new OBJExporter().parse(bakedGroup(false)), "personagem-mixamo-" + stamp() + ".obj", "text/plain");
+$("dlGlb").onclick = () => new GLTFExporter().parse(bakedGroup(false), buf => save(buf, "personagem-" + stamp() + ".glb", "model/gltf-binary"), e => say("Erro ao gerar GLB: " + e.message, true), { binary: true });
+</script>
+</body>
+</html>
