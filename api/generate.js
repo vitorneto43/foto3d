@@ -26,14 +26,15 @@ export default async function handler(req, res) {
     if (!cfgRes.ok) return fail("A IA não respondeu (config " + cfgRes.status + "). Ela pode estar reiniciando; tente de novo em alguns minutos.");
     const cfg = await cfgRes.json();
     const deps = cfg.dependencies || [];
-    const idx = deps.findIndex(d => d.api_name === "shape_generation");
-    if (idx < 0) return fail("A IA mudou e não tem mais a função de gerar forma. Avise o desenvolvedor.");
+    const fnName = body.color ? "generation_all" : "shape_generation";
+    const idx = deps.findIndex(d => d.api_name === fnName);
+    if (idx < 0) return fail(body.color ? "Esta IA não está oferecendo a geração com cores agora. Tente sem cores." : "A IA mudou e não tem mais a função de gerar forma. Avise o desenvolvedor.");
     const dep = deps[idx];
     const fnIndex = dep.id ?? idx;
     // Gradio 5 usa "/gradio_api"; Gradio 4 (caso do Hunyuan3D-2) usa a raiz.
     let prefix = typeof cfg.api_prefix === "string" ? cfg.api_prefix.replace(/\/$/, "") : (String(cfg.version || "").startsWith("4") ? "" : "/gradio_api");
 
-    send({ type: "status", text: "Enviando a foto…" });
+    send({ type: "status", text: body.color ? "Enviando a foto (com cores demora mais)…" : "Enviando a foto…" });
     const fd = new FormData();
     fd.append("files", new Blob([img], { type: m[1] }), "foto." + (m[1].split("/")[1] || "jpg"));
     let upRes = await fetch(host + prefix + "/upload", { method: "POST", headers: H, body: fd });
@@ -72,7 +73,7 @@ export default async function handler(req, res) {
         if (!line.startsWith("data:")) continue;
         let msg; try { msg = JSON.parse(line.slice(5)); } catch { continue; }
         if (msg.msg === "estimation") send({ type: "status", text: msg.rank > 0 ? "Na fila: posição " + (msg.rank + 1) : "Sua vez está chegando…" });
-        else if (msg.msg === "process_starts") send({ type: "status", text: "Criando o modelo 3D…" });
+        else if (msg.msg === "process_starts") send({ type: "status", text: body.color ? "Criando o modelo 3D e pintando as cores…" : "Criando o modelo 3D…" });
         else if (msg.msg === "process_completed") {
           if (!msg.success) {
             const t = String(msg.output?.error || "erro desconhecido");
@@ -80,7 +81,9 @@ export default async function handler(req, res) {
           }
           // A saída pode vir direta, dentro de gr.update ({__type__:"update", value:...}) ou como texto.
           const outs = msg.output?.data || [];
-          const f = findFile(outs);
+          const all = []; collectFiles(outs, all);
+          // Com cores, a IA devolve dois arquivos: o branco e o "textured". Prefere o colorido.
+          const f = all.find(x => /textur/i.test(String(x.path || x.url || x.orig_name))) || (body.color ? all[all.length - 1] : all[0]);
           const url = f && (f.url || (f.path ? host + prefix + "/file=" + f.path : null));
           if (!url) return fail("A IA não devolveu o arquivo 3D. Resposta: " + JSON.stringify(outs).slice(0, 300));
           send({ type: "done", url, name: f.orig_name || (String(f.path || url).split("/").pop().split("?")[0]) || "modelo.glb" });
@@ -94,15 +97,14 @@ export default async function handler(req, res) {
   }
 }
 
-// Procura, em qualquer nível da resposta, o primeiro arquivo 3D (glb/obj/ply/stl).
-function findFile(x, depth = 0) {
-  if (!x || depth > 5) return null;
+// Junta, de qualquer nível da resposta, todos os arquivos 3D (glb/obj/ply/stl), na ordem.
+function collectFiles(x, out, depth = 0) {
+  if (!x || depth > 5) return;
   const is3d = v => typeof v === "string" && /\.(glb|gltf|obj|ply|stl)(\?|$)/i.test(v);
-  if (typeof x === "string") return is3d(x) ? { path: x } : null;
-  if (Array.isArray(x)) { for (const v of x) { const r = findFile(v, depth + 1); if (r) return r; } return null; }
+  if (typeof x === "string") { if (is3d(x)) out.push({ path: x }); return; }
+  if (Array.isArray(x)) { x.forEach(v => collectFiles(v, out, depth + 1)); return; }
   if (typeof x === "object") {
-    if (is3d(x.url) || is3d(x.path) || is3d(x.orig_name)) return x;
-    for (const k of ["value", "data", "file"]) { const r = findFile(x[k], depth + 1); if (r) return r; }
+    if (is3d(x.url) || is3d(x.path) || is3d(x.orig_name)) { out.push(x); return; }
+    for (const k of ["value", "data", "file"]) collectFiles(x[k], out, depth + 1);
   }
-  return null;
 }

@@ -86,6 +86,7 @@ small.note{color:var(--muted);font-size:13px}
         <label>Qualidade<select id="quality"><option value="fast">Rápida (1–2 min)</option><option value="best" selected>Caprichada (2–4 min)</option></select></label>
       </div>
       <label class="check"><input type="checkbox" id="rembg" checked> Remover o fundo da foto</label>
+      <label class="check"><input type="checkbox" id="color"> Gerar com cores (demora mais e gasta mais cota)</label>
       <button class="pri" id="gen" disabled>Gerar o 3D</button>
       <div class="bar" id="bar"><i></i></div>
       <div class="status" id="status" role="status"></div>
@@ -318,7 +319,7 @@ $("gen").onclick = async () => {
     step("Preparando a foto…");
     const image = await shrink(photoBlob);
     const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image, space, token, quality: $("quality").value, rembg: $("rembg").checked }) });
+      body: JSON.stringify({ image, space, token, quality: $("quality").value, rembg: $("rembg").checked, color: $("color").checked }) });
     if (!res.ok || !res.body) throw new Error("O servidor do app não respondeu (" + res.status + ").");
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", done = null;
     while (!done) {
