@@ -30,12 +30,18 @@ export default async function handler(req, res) {
     if (idx < 0) return fail("A IA mudou e não tem mais a função de gerar forma. Avise o desenvolvedor.");
     const dep = deps[idx];
     const fnIndex = dep.id ?? idx;
-    const prefix = cfg.api_prefix || "/gradio_api";
+    // Gradio 5 usa "/gradio_api"; Gradio 4 (caso do Hunyuan3D-2) usa a raiz.
+    let prefix = typeof cfg.api_prefix === "string" ? cfg.api_prefix.replace(/\/$/, "") : (String(cfg.version || "").startsWith("4") ? "" : "/gradio_api");
 
     send({ type: "status", text: "Enviando a foto…" });
     const fd = new FormData();
     fd.append("files", new Blob([img], { type: m[1] }), "foto." + (m[1].split("/")[1] || "jpg"));
-    const upRes = await fetch(host + prefix + "/upload", { method: "POST", headers: H, body: fd });
+    let upRes = await fetch(host + prefix + "/upload", { method: "POST", headers: H, body: fd });
+    if (upRes.status === 404) { // tenta o outro formato de endereço
+      prefix = prefix ? "" : "/gradio_api";
+      const fd2 = new FormData(); fd2.append("files", new Blob([img], { type: m[1] }), "foto.jpg");
+      upRes = await fetch(host + prefix + "/upload", { method: "POST", headers: H, body: fd2 });
+    }
     if (!upRes.ok) return fail("Falha ao enviar a foto (" + upRes.status + ").");
     const [path] = await upRes.json();
     const image = { path, meta: { _type: "gradio.FileData" }, orig_name: "foto.jpg" };
