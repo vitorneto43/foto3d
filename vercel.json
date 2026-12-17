@@ -1,6 +1,7 @@
 {
   "cleanUrls": true,
-  "headers": [
-    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }] }
-  ]
+  "functions": {
+    "api/generate.js": { "maxDuration": 300 },
+    "api/file.js": { "maxDuration": 60 }
+  }
 }

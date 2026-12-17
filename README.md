@@ -11,3 +11,11 @@ App web que transforma a foto de uma pessoa de corpo inteiro em um modelo 3D e p
 É uma página estática (`index.html`), sem build. Para publicar: importe o repositório na Vercel e clique em Deploy.
 
 Licença do Hunyuan3D: uso não comercial. Para venda, use um modelo com licença comercial.
+
+## Configuração (obrigatória)
+
+A IA gratuita só aceita pedidos com login. Na Vercel, em Settings → Environment Variables, crie:
+
+- `HF_TOKEN` = seu token do Hugging Face (huggingface.co → Settings → Access Tokens, tipo "Read").
+
+Depois faça um novo deploy (Deployments → ⋯ → Redeploy).

@@ -93,8 +93,8 @@ small.note{color:var(--muted);font-size:13px}
         <summary>Configurações avançadas</summary>
         <div style="display:grid;gap:10px;margin-top:8px">
           <label>Espaço do Hugging Face usado<input type="text" id="space" value="tencent/Hunyuan3D-2"></label>
-          <label>Token do Hugging Face (opcional, aumenta a cota grátis)<input type="password" id="token" autocomplete="off" placeholder="hf_..."></label>
-          <small class="note">O token fica só nesta tela e não é salvo. Crie um grátis em huggingface.co, em Settings → Access Tokens, com permissão de leitura.</small>
+          <label>Token do Hugging Face (só se o app não tiver um configurado)<input type="password" id="token" autocomplete="off" placeholder="hf_..."></label>
+          <small class="note">O token não é salvo: ele só passa pelo servidor do app para pedir a geração. Crie um grátis em huggingface.co, em Settings → Access Tokens.</small>
         </div>
       </details>
     </div>
@@ -296,48 +296,50 @@ try { const s = localStorage.getItem("foto3d_space"); if (s) $("space").value = 
 
 function say(msg, bad = false) { const s = $("status"); s.textContent = msg; s.className = "status show" + (bad ? " bad" : ""); }
 
-/* ---------- gerar 3D pelo Hugging Face ---------- */
+/* ---------- gerar 3D (pelo servidor do próprio app, que fala com o Hugging Face) ---------- */
+// Diminui a foto para no máximo 1024 px antes de enviar (mais rápido e dentro do limite do servidor)
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.9);
+}
 $("gen").onclick = async () => {
   if (!photoBlob) return;
   const space = $("space").value.trim() || "tencent/Hunyuan3D-2";
   try { localStorage.setItem("foto3d_space", space); } catch {}
-  const best = $("quality").value === "best";
+  const token = $("token").value.trim();
   $("gen").disabled = true; $("bar").classList.add("show");
-  const t0 = Date.now(); const tick = setInterval(() => { const s = $("status"); if (s.dataset.base) s.textContent = s.dataset.base + " (" + Math.round((Date.now() - t0) / 1000) + " s)"; }, 1000);
-  const step = m => { $("status").dataset.base = m; say(m); };
+  const t0 = Date.now(); let base = "";
+  const tick = setInterval(() => { if (base) say(base + " (" + Math.round((Date.now() - t0) / 1000) + " s)"); }, 1000);
+  const step = m => { base = m; say(m); };
   try {
-    step("Conectando à IA gratuita…");
-    const { Client, handle_file } = await import("https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/+esm");
-    const token = $("token").value.trim();
-    const client = await Client.connect(space, token ? { hf_token: token } : {});
-    step("Enviando a foto…");
-    const job = client.submit("/shape_generation", {
-      caption: "", image: handle_file(photoBlob),
-      mv_image_front: null, mv_image_back: null, mv_image_left: null, mv_image_right: null,
-      steps: best ? 50 : 30, guidance_scale: 5, seed: 1234, octree_resolution: best ? 380 : 256,
-      check_box_rembg: $("rembg").checked, num_chunks: 8000, randomize_seed: true
-    });
-    let result = null;
-    for await (const msg of job) {
-      if (msg.type === "status") {
-        if (msg.stage === "error") throw new Error(msg.message || "A IA devolveu um erro.");
-        if (msg.queue && msg.position != null) step("Na fila: posição " + (msg.position + 1));
-        else if (msg.stage === "pending" || msg.stage === "generating") step("Criando o modelo 3D…");
+    step("Preparando a foto…");
+    const image = await shrink(photoBlob);
+    const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image, space, token, quality: $("quality").value, rembg: $("rembg").checked }) });
+    if (!res.ok || !res.body) throw new Error("O servidor do app não respondeu (" + res.status + ").");
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", done = null;
+    while (!done) {
+      const r = await reader.read(); if (r.done) break;
+      buf += dec.decode(r.value, { stream: true }); let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        if (msg.type === "status") step(msg.text);
+        else if (msg.type === "error") throw new Error(msg.text);
+        else if (msg.type === "done") done = msg;
       }
-      if (msg.type === "data") { result = msg; break; }
     }
-    const file = result?.data?.[0];
-    const url = file?.url || file?.value?.url;
-    if (!url) throw new Error("A IA não devolveu o arquivo 3D.");
+    if (!done) throw new Error("A geração parou no meio. Tente de novo.");
     step("Baixando o modelo…");
-    const res = await fetch(url, token ? { headers: { Authorization: "Bearer " + token } } : {});
-    if (!res.ok) throw new Error("Falha ao baixar o modelo (" + res.status + ").");
-    setModel(await loadBuffer(await res.arrayBuffer(), file.orig_name || "modelo.glb"));
-    $("status").dataset.base = ""; say("Pronto! Ajuste a altura e baixe o STL.");
+    const f = await fetch("/api/file?u=" + encodeURIComponent(done.url), token ? { headers: { "x-hf-token": token } } : {});
+    if (!f.ok) throw new Error("Falha ao baixar o modelo (" + f.status + ").");
+    setModel(await loadBuffer(await f.arrayBuffer(), done.name));
+    base = ""; say("Pronto! Ajuste a altura e baixe o STL.");
   } catch (err) {
-    $("status").dataset.base = "";
-    const m = String(err?.message || err);
-    say((/quota|GPU|exceeded/i.test(m) ? "A cota grátis de hoje acabou ou a fila está cheia. Tente mais tarde, coloque um token do Hugging Face nas configurações avançadas ou gere direto no site e abra o arquivo aqui. " : "Não deu certo: ") + m, true);
+    base = ""; say(String(err?.message || err), true);
   } finally { clearInterval(tick); $("gen").disabled = false; $("bar").classList.remove("show"); }
 };
 
